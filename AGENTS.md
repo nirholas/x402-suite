@@ -13,17 +13,21 @@ Fifty open-source services that let AI agents buy real things - booking, travel,
 
 ## Repository layout
 
-- `docs/`
-- `README.md`
-- `LICENSE`
+- `README.md`: the catalog, the shared payment terms and the FAQ. Edited by hand.
+- `docs/index.html`: the GitHub Pages landing page (Pages serves `docs/` on `main`). Carries the canonical link, Open Graph tags and JSON-LD.
+- `docs/catalog.json`: machine-readable index of the fifty services (routes, prices, skill.md and manifest URLs). Served at `https://nirholas.github.io/x402-suite/catalog.json` and read by the plugin skill.
+- `docs/sitemap.xml`, `docs/llms.txt`: crawler files for the Pages site.
+- `plugins/x402-suite/`, `.claude-plugin/marketplace.json`: the Claude Code plugin with the `find-x402-service` skill.
+- `generate.mjs`: the script that originally produced `README.md`, `docs/index.html` and `docs/catalog.json`. It reads a spec file at an absolute path outside this repository that no longer exists, so it cannot be run. Do not run it with another spec: it would overwrite the hand-edited README and landing page. Edit the three outputs directly and keep them consistent.
+- `llms.txt`, `llms-full.txt`: GitHub-facing LLM files. `llms-full.txt` is the README with a header, so refresh it after README changes.
 
 ## Setup
 
-No package manifest is checked in. Follow the installation steps in `README.md`.
+No package manifest and nothing to install. This repository is an index, not a service. Each service is a separate repository under `github.com/nirholas` (see the catalog).
 
 ## Commands
 
-No build, test or lint scripts are declared in the tree. Verify changes by running the project as `README.md` describes.
+No build, test or lint scripts. Check JSON with `node -e 'JSON.parse(require("fs").readFileSync("docs/catalog.json","utf8"))'` and verify catalog links still resolve after editing.
 
 ## Conventions
 

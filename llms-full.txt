@@ -4,16 +4,18 @@
 
 # The x402 Suite
 
-**Fifty open-source services that let AI agents buy real things.**
+The x402 Suite is a catalog of fifty open-source TypeScript services, each in its own repository, that let AI agents buy real things (restaurant tables, flights, shipping labels, search results, notifications) by paying per request in USDC over the [x402](https://x402.org) protocol (HTTP 402 Payment Required). This repository holds the index, a machine-readable `catalog.json`, and a Claude Code plugin that picks a service. The services themselves live in the linked repos.
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![x402](https://img.shields.io/badge/protocol-x402-0052ff.svg)](https://x402.org)
-[![Repos](https://img.shields.io/badge/repos-50-success.svg)](#the-catalog)
+Start with the [catalog](#the-catalog), or read the machine-readable index:
+
+```bash
+curl -s https://nirholas.github.io/x402-suite/catalog.json | jq -r '.services[] | "\(.name)\t\(.description)"'
+```
 
 [x402](https://x402.org) revives HTTP's long-dormant `402 Payment Required` status code: a
 server answers an unpaid request with a price, the client signs a gasless USDC transfer, retries
 with an `X-PAYMENT` header, and gets the goods. No API keys, no accounts, no subscriptions, no
-signup funnel: which is exactly what an autonomous agent needs, because an agent cannot fill in
+signup funnel, which is exactly what an autonomous agent needs, because an agent cannot fill in
 your credit card form but it can sign a payment.
 
 This suite takes that primitive and builds out the layer above it: **agentic commerce.** Booking a
@@ -28,8 +30,8 @@ table, holding a flight, buying a book, shipping a package, funding a bounty, sp
 Every paid route in all fifty repos obeys it. Payment and delivery happen in the same round trip:
 you pay `POST /book` and the 200 response body *is* your reservation: id, confirmed time,
 refund terms, and a calendar invite. Nothing is promised for later. Where a use case is inherently
-asynchronous (watching a price, monitoring a queue), it is restructured as **pay-per-poll**: each
-paid call returns a fresh snapshot plus the delta since your last one: or it returns a **signed
+asynchronous (watching a price, monitoring a queue), it is restructured as **pay-per-poll**, where each
+paid call returns a fresh snapshot plus the delta since your last one, or it returns a **signed
 claim instrument** you hold immediately.
 
 ## How a paid call actually works
@@ -37,8 +39,8 @@ claim instrument** you hold immediately.
 ```
   GET /availability
     └─→ 402 Payment Required
-        accepts: [ { network: base-sepolia, asset: USDC, payTo: 0x40252…402 },
-                   { network: solana,       asset: USDC, payTo: Wwwu…T3WwW } ]
+        accepts: [ { network: base-sepolia,   asset: USDC, payTo: 0x40252…402 },
+                   { network: solana-devnet, asset: USDC, payTo: Wwwu…T3WwW } ]
 
   the client picks a rail and signs   (EVM: EIP-3009 transferWithAuthorization, gasless
                                        Solana: an SPL USDC transfer)
@@ -84,8 +86,8 @@ own wallet with `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS`.
 
 ## Runs without a single paid API key
 
-Keyless public APIs: Open-Meteo, NWS, RDAP, CoinGecko, SEC EDGAR, GDELT, arXiv, Crossref,
-Semantic Scholar, OpenLibrary, Gutendex, Overpass, UK Carbon Intensity, public GTFS feeds: are
+Keyless public APIs (Open-Meteo, NWS, RDAP, CoinGecko, SEC EDGAR, GDELT, arXiv, Crossref,
+Semantic Scholar, OpenLibrary, Gutendex, Overpass, UK Carbon Intensity, public GTFS feeds) are
 called **live**. Services on keyed APIs (Amadeus, Ticketmaster, Kroger, eBay, Lob, Shippo, TMDB)
 use free developer tiers when you supply a key and otherwise return deterministic fixtures
 explicitly labeled `source: "fixture"`. The supply-side servers own their inventory outright.
@@ -178,19 +180,19 @@ Things that only become possible once machines can pay: splitting a dinner bill 
 
 ## For AI agents
 
-Point your agent at any repo's `skill.md`: it describes the service the way an agent needs to
+Point your agent at any repo's `skill.md`. It describes the service the way an agent needs to
 read it: what it does, what each call costs, what comes back, and how to pay. The
 `/.well-known/x402` manifest is the machine-readable twin, in the format x402 discovery
 directories index.
 
 To give Claude or GPT the whole suite as tools, use
-**[x402-mcp-commerce](https://github.com/nirholas/x402-mcp-commerce)**: an MCP server where every tool call pays an
-upstream x402 endpoint and hands back the artifact plus the payment receipt. Pair it with
+**[x402-mcp-commerce](https://github.com/nirholas/x402-mcp-commerce)** (an MCP server where every tool call pays an
+upstream x402 endpoint and hands back the artifact plus the payment receipt). Pair it with
 **[x402-agent-wallet](https://github.com/nirholas/x402-agent-wallet)** for budgets and spending caps, and
 **[x402-approval-page](https://github.com/nirholas/x402-approval-page)** to put a human in the loop above a
 threshold.
 
-New to the suite? Start with **[x402-agent-sandbox](https://github.com/nirholas/x402-agent-sandbox)**: a fake town
+New to the suite? Start with **[x402-agent-sandbox](https://github.com/nirholas/x402-agent-sandbox)**, a fake town
 of merchants implementing the same response contracts as the real servers, so you can build and
 test an entire purchase flow on testnet before touching anything live.
 
@@ -211,10 +213,9 @@ endpoints, prices, and manifest URLs, in one file.
 ## Discoverable by agents
 
 Each service is built to the [x402scan discovery spec](https://x402scan.com/discovery/spec) and
-audited with that project's own validator (`npx -y @agentcash/discovery@latest discover`), which
-reports **zero errors** for all 50:
+checked with that project's own validator (`npx -y @agentcash/discovery@latest discover`):
 
-- **OpenAPI at `/openapi.json`** is the canonical contract x402scan reads: not the
+- **OpenAPI at `/openapi.json`** is the canonical contract x402scan reads, not the
   `.well-known` manifest. Every payable operation declares `x-payment-info` (a structured USD
   price plus `protocols: [{"x402": {}}]`) and a `402` response; public routes declare
   `security: []` so they classify as unprotected rather than unknown.
@@ -222,20 +223,72 @@ reports **zero errors** for all 50:
 - **The runtime 402 carries input and output schemas** (`accepts[].outputSchema`), derived from
   the same OpenAPI document, so static metadata and live behaviour agree.
 - **The challenge always comes first.** Every paid route answers an unpaid request with 402 and a
-  populated `accepts` *before* any existence check, body validation, or upstream API call: the
-  rule registration probes depend on. Each one is verified against a synthetic request.
+  populated `accepts` *before* any existence check, body validation, or upstream API call, which is the
+  rule that registration probes depend on. Each one is verified against a synthetic request.
+
+## Related repositories outside the catalog
+
+These x402 repos are not among the fifty services but are built to be used with them (descriptions are the repositories' own):
+
+| Repo | What it is |
+|---|---|
+| [x402-facilitator](https://github.com/nirholas/x402-facilitator) | Facilitator service that verifies and settles EIP-3009 USDC micropayments on EVM chains. |
+| [x402-server](https://github.com/nirholas/x402-server) | Merchant-side library: issue 402 challenges, verify and settle payments on Solana first (and Base), and split platform fees. |
+| [x402-fetch](https://github.com/nirholas/x402-fetch) | Drop-in fetch wrapper that automatically pays x402 payment challenges with USDC on Base. |
+| [x402-bridge](https://github.com/nirholas/x402-bridge) | MCP stdio bridge that turns x402-paid HTTP endpoints into agent tools, with automatic payment and spend caps. |
+| [x402-payments-mcp](https://github.com/nirholas/x402-payments-mcp) | MCP server that lets an agent search the x402 bazaar and pay for services from its own Solana key, with spend caps. |
+| [x402-preflight](https://github.com/nirholas/x402-preflight) | Ask an x402 seller whether it can settle before you sign, by verifying a signed payability attestation. |
+| [x402-deploy](https://github.com/nirholas/x402-deploy) | CLI that turns any API or MCP server into a paid x402 service. |
+| [x402-gate](https://github.com/nirholas/x402-gate) | Uniswap v4 hook that makes the pool an x402 resource server. |
+| [x402-modal](https://github.com/nirholas/x402-modal) | Dependency-free x402 payment modal for web pages. |
+| [x402-payment-modal](https://github.com/nirholas/x402-payment-modal) | Drop-in x402 checkout for web and React apps. |
 
 ## Verified
 
-All 50 repos pass an automated sweep covering: manifest validity and both payTo addresses,
-dual-rail verification in source, `skill.md` / `openapi.json` / `.env.example` / docs presence,
-Apache-2.0 licensing, GitHub topics and homepage, a live Pages site, and no committed secrets.
-Across the suite that is **126 paid resources**.
+Checked 2026-12-10 against the GitHub API: all fifty catalog repositories exist, are detected as Apache-2.0, and have a GitHub Pages site built from `docs/` on `main`. `docs/catalog.json` lists 105 routes across the fifty services: 88 with a price and 17 free.
+
+## FAQ
+
+### What is the x402 Suite?
+
+A catalog of fifty separate open-source services (one repository each) that AI agents can pay per request over x402, plus the index, `docs/catalog.json` and a Claude Code plugin in this repository. Nothing in this repository runs a service: pick one from the catalog, clone its repo, and follow its `README.md` and `skill.md`.
+
+### What is x402?
+
+An open payment protocol that reuses HTTP status `402 Payment Required`. An unpaid request gets a `402` response whose `accepts` array quotes a price. The client signs a USDC payment and retries with an `X-PAYMENT` header. The server verifies and settles it through a facilitator and answers `200` with the purchased result and an `X-PAYMENT-RESPONSE` receipt header. See [x402.org](https://x402.org).
+
+### Which chains and token do the services accept?
+
+USDC on Base (`base-sepolia` by default, `base` for mainnet) and on Solana (`solana-devnet` by default, `solana` for mainnet). Every paid route offers both rails in one 402 response and the caller picks. EVM payments settle through the `https://x402.org/facilitator` and Solana payments through `https://facilitator.payai.network` by default, per the rails in `docs/catalog.json`.
+
+### How much does a call cost?
+
+Prices are set per route and listed in the catalog. Priced routes in `docs/catalog.json` run from $0.001 to $0.05 per call, and some routes (creating a mandate, cancelling a booking) are free. A few are priced per listing or per mandate, so read the service's `skill.md` for exact terms.
+
+### How does an agent pay?
+
+With [`x402-fetch`](https://www.npmjs.com/package/x402-fetch): wrap `fetch` with a wallet and call the route. Every service repo ships a runnable `examples/agent-client.ts`, a raw `examples/curl.md` walkthrough and an MCP tool recipe. To give Claude or GPT the whole suite as tools, use [x402-mcp-commerce](https://github.com/nirholas/x402-mcp-commerce).
+
+### Do I need API keys for the upstream data?
+
+No for the keyless sources (Open-Meteo, NWS, RDAP, CoinGecko, SEC EDGAR and others), which are called live. Services built on keyed APIs (Amadeus, Ticketmaster, Kroger, eBay, Lob, Shippo, TMDB) use your key when you set one and otherwise return deterministic fixtures labeled `source: "fixture"`, so check `dataSource` in the catalog before treating a result as live.
+
+### Where do the payments go by default?
+
+To the suite's public receiving addresses listed under [Receiving addresses](#receiving-addresses). Set `PAY_TO_ADDRESS` (EVM) and `SOLANA_PAY_TO_ADDRESS` (Solana) in a service's environment to be paid yourself.
+
+### Is there a Claude Code plugin?
+
+Yes. `/plugin marketplace add nirholas/x402-suite`, then `/plugin install x402-suite@x402-suite`. It adds the `find-x402-service` skill, which reads `catalog.json`, matches a task to a service, and shows the price, network and payee before any paid call.
+
+### What license is it under?
+
+Apache-2.0 for this repository and every service repository in the catalog.
 
 ## License
 
 Apache-2.0 for every repo in the suite. The payment modal referenced by the demo pages is a
-separate, proprietary package consumed via CDN: it is never vendored into this code.
+separate, proprietary package consumed via CDN, and it is never vendored into this code.
 
 ## Star History
 
